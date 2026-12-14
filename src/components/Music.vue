@@ -99,37 +99,50 @@ const playerData = reactive({
 // 开启播放列表
 const openMusicList = () => {
   musicListShow.value = true;
-  playerRef.value.toggleList();
+  playerRef.value?.toggleList();
 };
 
 // 关闭播放列表
 const closeMusicList = () => {
   musicListShow.value = false;
-  playerRef.value.toggleList();
+  playerRef.value?.toggleList();
 };
 
 // 音乐播放暂停
 const changePlayState = () => {
-  playerRef.value.playToggle();
+  playerRef.value?.playToggle();
 };
 
 // 音乐上下曲
 const changeMusicIndex = (type) => {
-  playerRef.value.changeSong(type);
+  playerRef.value?.changeSong(type);
+};
+
+// 空格键控制播放，输入控件内不抢占按键
+const handleKeydown = (e) => {
+  if (!store.musicIsOk || e.code !== "Space") return;
+  const target = e.target;
+  if (
+    target instanceof HTMLElement &&
+    ["INPUT", "TEXTAREA", "BUTTON"].includes(target.tagName)
+  ) {
+    return;
+  }
+  e.preventDefault();
+  changePlayState();
 };
 
 onMounted(() => {
-  // 空格键事件
-  window.addEventListener("keydown", (e) => {
-    if (!store.musicIsOk) {
-      return;
-    }
-    if (e.code == "Space") {
-      changePlayState();
-    }
-  });
+  window.addEventListener("keydown", handleKeydown);
   // 挂载方法至 window
   window.$openList = openMusicList;
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", handleKeydown);
+  if (window.$openList === openMusicList) {
+    window.$openList = undefined;
+  }
 });
 
 // 监听音量变化
@@ -137,7 +150,7 @@ watch(
   () => volumeNum.value,
   (value) => {
     store.musicVolume = value;
-    playerRef.value.changeVolume(store.musicVolume);
+    playerRef.value?.changeVolume(store.musicVolume);
   },
 );
 </script>

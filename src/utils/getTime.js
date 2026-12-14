@@ -122,16 +122,76 @@ export const checkDays = () => {
 };
 
 // 建站日期统计
+// 解析建站日期，支持 YYYY 以及 YYYY-MM-DD、YYYY/MM/DD 格式
+export const parseSiteStartDate = (value) => {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    return {
+      year: value.getFullYear(),
+      month: value.getMonth() + 1,
+      day: value.getDate(),
+      yearOnly: false,
+    };
+  }
+  if (typeof value !== "string") return null;
+
+  const text = value.trim();
+  if (/^\d{4}$/.test(text)) {
+    return {
+      year: Number(text),
+      month: 1,
+      day: 1,
+      yearOnly: true,
+    };
+  }
+
+  const match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(text);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+
+  return { year, month, day, yearOnly: false };
+};
+
 export const siteDateStatistics = (startDate) => {
+  const start = parseSiteStartDate(startDate);
+  if (!start) return "";
+
   const currentDate = new Date();
-  let years = currentDate.getFullYear() - startDate.getFullYear();
-  let months = currentDate.getMonth() - startDate.getMonth();
-  let days = currentDate.getDate() - startDate.getDate();
+  if (start.yearOnly) {
+    const years = currentDate.getFullYear() - start.year;
+    if (years < 0) return "";
+    return years === 0
+      ? `本站于 ${start.year} 年开始`
+      : `本站于 ${start.year} 年开始，已经走过 ${years} 年`;
+  }
+
+  const startDay = new Date(start.year, start.month - 1, start.day);
+  const today = new Date(
+    currentDate.getFullYear(),
+    currentDate.getMonth(),
+    currentDate.getDate(),
+  );
+  if (startDay > today) return "";
+
+  let years = today.getFullYear() - start.year;
+  let months = today.getMonth() + 1 - start.month;
+  let days = today.getDate() - start.day;
 
   // 如果天数或月份为负数，则调整天数和月份
   if (days < 0) {
     months--;
-    const lastMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 0);
+    const lastMonth = new Date(today.getFullYear(), today.getMonth(), 0);
     days += lastMonth.getDate();
   }
 

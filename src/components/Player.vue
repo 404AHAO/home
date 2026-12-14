@@ -37,6 +37,9 @@ const playList = ref([]);
 // 歌曲播放项
 const playIndex = ref(0);
 
+// 播放出错后的自动切歌定时器
+let errorTimer = null;
+
 // 配置项
 const props = defineProps({
   // 主题色
@@ -84,59 +87,69 @@ const listHeight = computed(() => {
 });
 
 // 初始化播放器
-onMounted(() => {
-  nextTick(() => {
-    try {
-      getPlayerList(props.songServer, props.songType, props.songId).then((res) => {
-        console.log(res);
-        // 更改播放器加载状态
-        store.musicIsOk = true;
-        // 生成歌单
-        playList.value = res;
-        console.log("音乐加载完成");
-        console.log(playList.value);
-        console.log(playIndex.value, playList.value.length, props.volume);
-      });
-    } catch (err) {
-      console.error(err);
-      store.musicIsOk = false;
-      ElMessage({
-        message: "播放器加载失败",
-        grouping: true,
-        icon: h(PlayWrong, {
-          theme: "filled",
-          fill: "#efefef",
-        }),
-      });
+const loadPlayerList = async () => {
+  try {
+    const list = await getPlayerList(props.songServer, props.songType, props.songId);
+    if (list.length === 0) {
+      throw new Error("音乐歌单为空");
     }
-  });
+    playList.value = list;
+    await nextTick();
+    // 等播放器挂载完成后再开放入口，避免点击时子组件尚未创建
+    store.musicIsOk = Boolean(player.value);
+  } catch (err) {
+    console.error("播放器加载失败：", err);
+    store.musicIsOk = false;
+    ElMessage({
+      message: "播放器加载失败",
+      grouping: true,
+      icon: h(PlayWrong, {
+        theme: "filled",
+        fill: "#efefef",
+      }),
+    });
+  }
+};
+
+onMounted(() => {
+  loadPlayerList();
+});
+
+onBeforeUnmount(() => {
+  clearTimeout(errorTimer);
 });
 
 // 播放
 const onPlay = () => {
-  console.log("播放");
+  if (!player.value) return;
   playIndex.value = player.value.aplayer.index;
   // 播放状态
   store.setPlayerState(player.value.audioRef.paused);
   // 储存播放器信息
-  store.setPlayerData(playList.value[playIndex.value].name, playList.value[playIndex.value].artist);
-  ElMessage({
-    message: store.getPlayerData.name + " - " + store.getPlayerData.artist,
-    grouping: true,
-    icon: h(MusicOne, {
-      theme: "filled",
-      fill: "#efefef",
-    }),
-  });
+  const currentTrack = playList.value[playIndex.value];
+  if (currentTrack) {
+    store.setPlayerData(currentTrack.name, currentTrack.artist);
+    ElMessage({
+      message: store.getPlayerData.name + " - " + store.getPlayerData.artist,
+      grouping: true,
+      icon: h(MusicOne, {
+        theme: "filled",
+        fill: "#efefef",
+      }),
+    });
+  }
 };
 
 // 暂停
 const onPause = () => {
-  store.setPlayerState(player.value.audioRef.paused);
+  if (player.value?.audioRef) {
+    store.setPlayerState(player.value.audioRef.paused);
+  }
 };
 
 // 音频时间更新事件
 const onTimeUp = () => {
+  if (!player.value?.aplayer) return;
   let lyrics = player.value.aplayer.lyrics[playIndex.value];
   let lyricIndex = player.value.aplayer.lyricIndex;
   if (!lyrics || !lyrics[lyricIndex]) {
@@ -153,25 +166,26 @@ const onTimeUp = () => {
 
 // 切换播放暂停事件
 const playToggle = () => {
-  player.value.toggle();
+  player.value?.toggle();
 };
 
 // 切换音量事件
 const changeVolume = (value) => {
-  player.value.setVolume(value, false);
+  player.value?.setVolume(value, false);
 };
 
 // 切换上下曲
 const changeSong = (type) => {
+  if (!player.value || playList.value.length === 0) return;
   type === 0 ? player.value.skipBack() : player.value.skipForward();
   nextTick(() => {
-    player.value.play();
+    player.value?.play();
   });
 };
 
 // 切换歌曲列表状态
 const toggleList = () => {
-  player.value.toggleList();
+  player.value?.toggleList();
 };
 
 // 加载音频错误
@@ -191,9 +205,20 @@ const loadMusicError = () => {
       duration: 2000,
     }),
   });
-  console.error(
-    "播放歌曲: " + player.value.aplayer.audio[player.value.aplayer.index].name + " 出现错误",
-  );
+  const currentTrack = playList.value[playIndex.value];
+  if (currentTrack) {
+    console.error(`播放歌曲：${currentTrack.name} 出现错误`);
+  }
+
+  // 多首歌曲时自动跳过故障曲目，避免停在无法播放的歌曲上
+  if (playList.value.length > 1) {
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(() => {
+      if (!player.value || playList.value.length < 2) return;
+      player.value.skipForward();
+      player.value.play();
+    }, 2000);
+  }
 };
 
 // 暴露子组件方法

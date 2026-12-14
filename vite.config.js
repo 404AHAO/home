@@ -47,6 +47,7 @@ export default ({ mode }) =>
           short_name: loadEnv(mode, process.cwd()).VITE_SITE_NAME,
           description: loadEnv(mode, process.cwd()).VITE_SITE_DES,
           display: "standalone",
+          lang: "zh-CN",
           start_url: "/",
           theme_color: "#424242",
           background_color: "#424242",

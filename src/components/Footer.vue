@@ -3,10 +3,9 @@
     <Transition name="fade" mode="out-in">
       <div v-if="!store.playerState || !store.playerLrcShow" class="power">
         <span>
-          <span :class="startYear < fullYear ? 'c-hidden' : 'hidden'">Copyright&nbsp;</span>
+          <span :class="showStartYear ? 'c-hidden' : 'hidden'">Copyright&nbsp;</span>
           &copy;
-          <span v-if="startYear < fullYear"
-            class="site-start">
+          <span v-if="showStartYear" class="site-start">
             {{ startYear }}
             -
           </span>
@@ -32,7 +31,7 @@
         <Transition name="fade" mode="out-in">
           <div class="lrc-all" :key="store.getPlayerLrc">
             <music-one theme="filled" size="18" fill="#efefef" />
-            <span class="lrc-text text-hidden" v-html="store.getPlayerLrc" />
+            <span class="lrc-text text-hidden">{{ store.getPlayerLrc }}</span>
             <music-one theme="filled" size="18" fill="#efefef" />
           </div>
         </Transition>
@@ -50,21 +49,21 @@ const store = mainStore();
 const fullYear = new Date().getFullYear();
 
 // 加载配置数据
-// const siteStartDate = ref(import.meta.env.VITE_SITE_START);
-const startYear = ref(
-  import.meta.env.VITE_SITE_START?.length >= 4 ? 
-  import.meta.env.VITE_SITE_START.substring(0, 4) : null
-);
-const siteIcp = ref(import.meta.env.VITE_SITE_ICP);
-const siteAuthor = ref(import.meta.env.VITE_SITE_AUTHOR);
+const rawStartYear = String(import.meta.env.VITE_SITE_START || "")
+  .trim()
+  .substring(0, 4);
+const startYear = /^\d{4}$/.test(rawStartYear) ? Number(rawStartYear) : null;
+const showStartYear = computed(() => startYear !== null && startYear < fullYear);
+const siteIcp = import.meta.env.VITE_SITE_ICP;
+const siteAuthor =
+  import.meta.env.VITE_SITE_AUTHOR ||
+  import.meta.env.VITE_SITE_ANTHOR ||
+  config.author;
 const siteUrl = computed(() => {
-  const url = import.meta.env.VITE_SITE_URL;
+  const url = String(import.meta.env.VITE_SITE_URL || "").trim();
   if (!url) return "https://www.imsyy.top";
-  // 判断协议前缀
-  if (!url.startsWith("http://") && !url.startsWith("https://")) {
-    return "//" + url;
-  }
-  return url;
+  // 缺少协议时统一使用 HTTPS，避免本地预览时跳到明文链接
+  return /^https?:\/\//.test(url) ? url : `https://${url.replace(/^\/+/, "")}`;
 });
 </script>
 
