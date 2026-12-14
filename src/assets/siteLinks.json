@@ -2,17 +2,17 @@
   {
     "icon": "Blog",
     "name": "博客",
-    "link": "https://cloud.ahao.ah.cn/"
+    "link": "https://blog.ahao.ah.cn/"
   },
   {
     "icon": "Fire",
     "name": "关于我",
-    "link": "https://cloud.ahao.ah.cn/about/"
+    "link": "https://blog.ahao.ah.cn/about/"
   },
   {
     "icon": "Cloud",
     "name": "网盘(开发中)",
-    "link": "https://cloud.ahao.ah.cn/"
+    "link": "https://blog.ahao.ah.cn/"
   },
   {
     "icon": "CompactDisc",
